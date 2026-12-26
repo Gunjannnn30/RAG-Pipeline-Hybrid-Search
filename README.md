@@ -722,6 +722,31 @@ tests/test_retrieval.py::TestReciprocalRankFusion::test_duplicate_boosted PASSED
 
 ---
 
+## Evaluation
+
+[`eval/`](eval/) has a labelled retrieval set: 50 documents, 45 questions with one gold document
+each. It runs without a model server except the two local encoders it downloads:
+
+```
+pip install rank_bm25 sentence-transformers numpy
+python eval/run_eval.py
+```
+
+| system | recall@1 | recall@5 | MRR@10 | p50 ms |
+|---|---|---|---|---|
+| BM25 only | 0.756 | 0.844 | 0.797 | 0.07 |
+| Dense only | 0.889 | 1.000 | 0.944 | 7.2 |
+| Hybrid RRF | 0.822 | 1.000 | 0.894 | 7.5 |
+| Hybrid RRF + rerank | 0.956 | 1.000 | 0.978 | 339 |
+
+Two findings worth stating plainly: on this 50-document set the hybrid did not beat dense retrieval
+on its own, and reranking is what lifts rank 1 to 0.956 at about 340 ms per query. The dense and
+rerank stages run on local MiniLM models here because the app's Ollama models are not part of the
+eval environment; fusion weights, top-k and metrics are the app's own code. [`eval/README.md`](eval/README.md)
+has the method and the limits.
+
+---
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
