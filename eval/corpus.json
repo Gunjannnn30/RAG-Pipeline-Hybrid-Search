@@ -1,0 +1,252 @@
+[
+ {
+  "doc_id": "d01",
+  "title": "Signing in with SSO",
+  "text": "Kestrel supports SAML 2.0 and OIDC single sign-on. An administrator configures the identity provider under Settings, Authentication, then uploads the metadata XML or pastes the discovery URL. Users are matched on email address. If the identity provider changes the signing certificate, sign-in fails with the error SAML signature validation failed until the new certificate is uploaded."
+ },
+ {
+  "doc_id": "d02",
+  "title": "Resetting a password",
+  "text": "Workspace members who sign in with email and password can reset it from the sign-in page by choosing Forgot password. The reset link expires after 60 minutes and can be used once. Members who sign in through SSO must reset the password with the identity provider instead; Kestrel stores no password for them."
+ },
+ {
+  "doc_id": "d03",
+  "title": "API rate limits",
+  "text": "The public API allows 600 requests per minute per workspace and 20 requests per second per API key. Responses include the headers X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset. Exceeding the limit returns HTTP 429 with a Retry-After header. Bulk export endpoints have a separate limit of 10 concurrent jobs."
+ },
+ {
+  "doc_id": "d04",
+  "title": "Creating an API key",
+  "text": "API keys are created under Settings, Developer, API keys. A key is shown once at creation and cannot be retrieved later; store it in a secret manager. Keys inherit the permissions of the member who created them and stop working when that member is removed. Rotate keys at least every 90 days."
+ },
+ {
+  "doc_id": "d05",
+  "title": "Data retention policy",
+  "text": "Deleted dashboards are kept in the trash for 30 days before permanent deletion. Event data is retained for 400 days by default; workspaces on the Enterprise plan can extend retention to seven years. Audit logs are retained for two years on every plan and cannot be shortened."
+ },
+ {
+  "doc_id": "d06",
+  "title": "Exporting data to CSV",
+  "text": "Any table or chart can be exported as CSV from the menu in its top-right corner. Exports of more than 100,000 rows run as a background job and are emailed as a download link that stays valid for 24 hours. Column formatting follows the workspace locale, so decimal separators differ between locales."
+ },
+ {
+  "doc_id": "d07",
+  "title": "Scheduled reports",
+  "text": "Scheduled reports send a PDF or CSV to email addresses or Slack channels on a daily, weekly or monthly cadence. Schedules run in the workspace time zone. A report that fails three times in a row is paused and the owner is notified by email."
+ },
+ {
+  "doc_id": "d08",
+  "title": "Inviting team members",
+  "text": "Invitations are sent from Settings, Members. An invited member has the Viewer role until an administrator changes it. Invitations expire after seven days. Seats are counted when an invitation is accepted, not when it is sent, so pending invitations do not consume a seat."
+ },
+ {
+  "doc_id": "d09",
+  "title": "Roles and permissions",
+  "text": "Kestrel has four roles: Viewer, Editor, Admin and Owner. Viewers can read dashboards but cannot change them. Editors can build and edit dashboards and alerts. Admins manage members, billing and integrations. Owners additionally manage the workspace itself and cannot be removed by anyone else."
+ },
+ {
+  "doc_id": "d10",
+  "title": "Connecting a Postgres database",
+  "text": "Postgres connectors require a read-only user and network access from the Kestrel IP ranges listed in the connection dialog. Kestrel reads schema metadata every six hours; use Refresh schema to pull changes immediately. Tables larger than 50 million rows should be connected as a scheduled extract rather than a live query."
+ },
+ {
+  "doc_id": "d11",
+  "title": "BigQuery connector costs",
+  "text": "Queries executed through the BigQuery connector are billed by Google to the service account you provide. Kestrel caches identical queries for 15 minutes, which reduces repeated scan costs. The connector shows the bytes processed by each query in the query log."
+ },
+ {
+  "doc_id": "d12",
+  "title": "Alert delivery channels",
+  "text": "Alerts can be delivered by email, Slack, Microsoft Teams or a webhook. Webhook payloads are signed with an HMAC-SHA256 signature in the X-Kestrel-Signature header. Delivery is retried three times with exponential backoff; after that the alert is marked undelivered and appears in the alert history."
+ },
+ {
+  "doc_id": "d13",
+  "title": "Alert evaluation frequency",
+  "text": "Metric alerts are evaluated every five minutes on the Starter plan and every minute on Growth and Enterprise. Evaluation happens in the workspace time zone and uses the time window defined in the alert. Alerts do not evaluate during a scheduled maintenance window."
+ },
+ {
+  "doc_id": "d14",
+  "title": "Billing and invoices",
+  "text": "Invoices are issued on the first day of each month and charge for seats and event volume from the previous month. Payment is by card or, on annual Enterprise contracts, by bank transfer. A failed payment is retried three times over seven days before the workspace is downgraded to read-only."
+ },
+ {
+  "doc_id": "d15",
+  "title": "Changing plans",
+  "text": "Upgrades take effect immediately and are prorated for the remainder of the billing period. Downgrades take effect at the end of the current period. Downgrading below the number of active members is blocked until members are removed."
+ },
+ {
+  "doc_id": "d16",
+  "title": "Single sign-on enforcement",
+  "text": "Administrators can require SSO for every member of the workspace. When enforcement is on, password sign-in is disabled for all members, including administrators, and recovery requires an owner to sign in through the identity provider. Enforcement cannot be enabled while an owner account has no SSO identity linked."
+ },
+ {
+  "doc_id": "d17",
+  "title": "Audit log contents",
+  "text": "The audit log records sign-ins, permission changes, API key creation and deletion, dashboard and alert changes, exports and billing changes. Each entry stores the actor, IP address, user agent, target object and timestamp in UTC. Audit logs can be exported as JSON lines for up to 90 days at a time."
+ },
+ {
+  "doc_id": "d18",
+  "title": "Data residency",
+  "text": "Workspaces can be pinned to the European Union, the United States or India at creation. Residency cannot be changed afterwards; moving regions requires creating a new workspace and migrating dashboards with the export and import tools. Backups stay in the pinned region."
+ },
+ {
+  "doc_id": "d19",
+  "title": "Public dashboard links",
+  "text": "A dashboard can be shared publicly with a signed link that requires no sign-in. Public links are read-only, hide the underlying query text and expire after a period the owner chooses, up to one year. Revoking a link takes effect within 60 seconds."
+ },
+ {
+  "doc_id": "d20",
+  "title": "Embedding dashboards",
+  "text": "Dashboards can be embedded in another site with an iframe and a signed embed token. Tokens are scoped to a dashboard and an expiry time. Embedding requires the domain to be allow-listed in workspace settings, otherwise the iframe shows a blank frame."
+ },
+ {
+  "doc_id": "d21",
+  "title": "Mobile app support",
+  "text": "The Kestrel mobile apps for iOS and Android show dashboards and alerts but cannot create them. Push notifications mirror alert delivery channels and can be muted per alert. The mobile app supports biometric unlock and does not store query results offline."
+ },
+ {
+  "doc_id": "d22",
+  "title": "Query timeouts",
+  "text": "Interactive queries time out after 120 seconds. Scheduled extracts time out after 30 minutes. A query that times out is cancelled on the warehouse and does not keep consuming resources. Reduce the time window or add a filter to bring a query under the limit."
+ },
+ {
+  "doc_id": "d23",
+  "title": "Caching behaviour",
+  "text": "Query results are cached for 15 minutes for dashboards and 5 minutes for alerts. Cache is invalidated when a dashboard is edited or when a connector refreshes its schema. Workspaces on Enterprise can disable caching per dashboard."
+ },
+ {
+  "doc_id": "d24",
+  "title": "Support response times",
+  "text": "Support responds within one business day on the Starter plan, four business hours on Growth and one hour on Enterprise during business hours in the workspace region. Severity 1 incidents, defined as complete loss of access, are handled around the clock on Enterprise."
+ },
+ {
+  "doc_id": "d25",
+  "title": "Status page and incidents",
+  "text": "Planned maintenance is announced at least 72 hours in advance on the status page and by email to workspace administrators. During an incident the status page is updated every 30 minutes until resolution, and a post-incident review is published within five business days for Severity 1 and 2 incidents."
+ },
+ {
+  "doc_id": "d26",
+  "title": "Two-factor authentication",
+  "text": "Members who sign in with a password can enable time-based one-time passwords from their profile. Recovery codes are shown once and are the only way back in if the authenticator device is lost. Administrators can require two-factor authentication for all password members but not for SSO members, who inherit the identity provider policy."
+ },
+ {
+  "doc_id": "d27",
+  "title": "Deleting a workspace",
+  "text": "Only an owner can delete a workspace. Deletion requires typing the workspace name and is followed by a 14-day grace period during which the workspace is suspended but recoverable. After 14 days all dashboards, event data and API keys are permanently deleted; invoices are retained for accounting."
+ },
+ {
+  "doc_id": "d28",
+  "title": "Importing dashboards",
+  "text": "Dashboards can be imported from a JSON file exported from another workspace. Import matches data sources by name and fails if a matching connector does not exist. Imported alerts are created paused so that they do not fire before the data sources are reviewed."
+ },
+ {
+  "doc_id": "d29",
+  "title": "Webhook payload format",
+  "text": "Webhook alert payloads are JSON with the fields alert_id, alert_name, status, value, threshold, triggered_at and dashboard_url. The payload is capped at 64 KB. A receiver that returns a non-2xx status is retried, so handlers should be idempotent on alert_id and triggered_at."
+ },
+ {
+  "doc_id": "d30",
+  "title": "Service level agreement",
+  "text": "The Enterprise SLA commits to 99.9 percent monthly availability, measured at the API edge and excluding scheduled maintenance. Service credits are 10 percent of the monthly fee below 99.9 percent, 25 percent below 99 percent and 50 percent below 95 percent. Credits must be requested within 30 days."
+ },
+ {
+  "doc_id": "d31",
+  "title": "Keyboard shortcuts",
+  "text": "Press G then D to open the dashboard list, G then A for alerts, and ? for the shortcut sheet. Shortcuts work in the web app only and can be disabled in profile settings. On Windows and Linux use Alt in place of the browser modifier."
+ },
+ {
+  "doc_id": "d32",
+  "title": "Dark mode",
+  "text": "Appearance follows the operating system by default. Members can pin light or dark mode per browser from the profile menu; the choice is stored in a cookie and does not sync across devices."
+ },
+ {
+  "doc_id": "d33",
+  "title": "Currency display",
+  "text": "Dashboards display currency values in the workspace currency. Individual charts can override it with a currency column from the query. Exchange rates are refreshed daily from a public feed and are not used for accounting."
+ },
+ {
+  "doc_id": "d34",
+  "title": "Time zone handling",
+  "text": "Timestamps are stored in UTC and rendered in the workspace time zone. A dashboard can pin a different time zone for viewers in other regions. Daylight saving transitions can create a duplicate hour in hourly charts."
+ },
+ {
+  "doc_id": "d35",
+  "title": "Chart types available",
+  "text": "Kestrel renders line, bar, stacked bar, area, scatter, pie, single value, table and pivot charts. Pie charts are limited to eight slices. Funnel charts require a stage column and an ordered stage list."
+ },
+ {
+  "doc_id": "d36",
+  "title": "Dashboard templates",
+  "text": "Templates under New dashboard provide starter layouts for marketing, product and finance. A template copies its queries, so review the data source before saving. Templates are read-only and cannot be edited in place."
+ },
+ {
+  "doc_id": "d37",
+  "title": "Comments and mentions",
+  "text": "Members can comment on a dashboard and mention teammates with @. Mentions send an email notification unless the recipient muted the dashboard. Comments are retained with the dashboard and are visible to anyone who can view it."
+ },
+ {
+  "doc_id": "d38",
+  "title": "Version history",
+  "text": "Dashboard edits keep the last 50 versions for 30 days. Restoring a version creates a new version rather than deleting history. Version history is not available on the Starter plan."
+ },
+ {
+  "doc_id": "d39",
+  "title": "Query editor basics",
+  "text": "The query editor accepts SQL for warehouse connectors and a JSON pipeline for API connectors. Autocomplete suggests columns from the last schema refresh. Saving a query with an error is allowed; running it is not."
+ },
+ {
+  "doc_id": "d40",
+  "title": "Filters and parameters",
+  "text": "Dashboard filters can be text, number, date range or a list from a query. Filters apply to every chart that shares the same column. Parameters are passed to the query and can be marked required."
+ },
+ {
+  "doc_id": "d41",
+  "title": "Custom domains",
+  "text": "Enterprise workspaces can serve dashboards from a custom domain with a TLS certificate Kestrel manages. DNS changes take up to 24 hours to verify. A custom domain does not change the API endpoint."
+ },
+ {
+  "doc_id": "d42",
+  "title": "Email deliverability",
+  "text": "Report emails are sent from reports@kestrel.example. Add that address to the allow list if reports land in spam. Attachments are capped at 20 MB; larger reports arrive as a download link."
+ },
+ {
+  "doc_id": "d43",
+  "title": "Data source credentials",
+  "text": "Connector credentials are encrypted at rest with a workspace key. Rotating the key requires re-entering every connector password. Kestrel never displays a stored password after it is saved."
+ },
+ {
+  "doc_id": "d44",
+  "title": "Row-level security",
+  "text": "Row-level security restricts a member to rows matching a filter defined per dashboard and per group. Rules are evaluated at query time, so they also apply to exports and public links, which show the owner's rows only."
+ },
+ {
+  "doc_id": "d45",
+  "title": "Warehouse cost controls",
+  "text": "Administrators can set a monthly query budget per connector. When the budget is reached, queries against that connector return an error until the budget resets or is raised. Budget alerts are sent at 80 percent."
+ },
+ {
+  "doc_id": "d46",
+  "title": "Snowflake connector notes",
+  "text": "The Snowflake connector uses key-pair authentication. The warehouse must allow the Kestrel egress addresses. Query history is visible in Snowflake's own interface under the service user."
+ },
+ {
+  "doc_id": "d47",
+  "title": "Onboarding checklist",
+  "text": "A new workspace starts empty. The checklist suggests connecting a data source, building one chart, inviting one member and creating one alert. Completing the checklist does not change the plan."
+ },
+ {
+  "doc_id": "d48",
+  "title": "Naming conventions",
+  "text": "Dashboard names must be unique inside a folder and at most 120 characters. Query names are unique per workspace. Renaming a dashboard keeps its public link and its embed tokens."
+ },
+ {
+  "doc_id": "d49",
+  "title": "Archiving versus deleting",
+  "text": "Archiving hides a dashboard from the list but keeps it queryable and does not free a dashboard slot. Deleting moves it to the trash for 30 days. Archived dashboards still appear in search results until they are deleted."
+ },
+ {
+  "doc_id": "d50",
+  "title": "Browser support",
+  "text": "Kestrel supports the last two versions of Chrome, Firefox, Safari and Edge. Internet Explorer is not supported. Printing a dashboard to PDF works best in Chrome."
+ }
+]

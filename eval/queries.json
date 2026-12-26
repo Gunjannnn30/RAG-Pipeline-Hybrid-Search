@@ -1,0 +1,227 @@
+[
+ {
+  "qid": "q01",
+  "query": "How do I set up single sign-on?",
+  "doc_id": "d01"
+ },
+ {
+  "qid": "q02",
+  "query": "What error appears when the SAML certificate is out of date?",
+  "doc_id": "d01"
+ },
+ {
+  "qid": "q03",
+  "query": "How long is a password reset link valid?",
+  "doc_id": "d02"
+ },
+ {
+  "qid": "q04",
+  "query": "What are the API rate limits?",
+  "doc_id": "d03"
+ },
+ {
+  "qid": "q05",
+  "query": "What happens when I exceed the request limit?",
+  "doc_id": "d03"
+ },
+ {
+  "qid": "q06",
+  "query": "Can I see an API key again after creating it?",
+  "doc_id": "d04"
+ },
+ {
+  "qid": "q07",
+  "query": "How often should API keys be rotated?",
+  "doc_id": "d04"
+ },
+ {
+  "qid": "q08",
+  "query": "How long are deleted dashboards kept?",
+  "doc_id": "d05"
+ },
+ {
+  "qid": "q09",
+  "query": "How long is event data retained?",
+  "doc_id": "d05"
+ },
+ {
+  "qid": "q10",
+  "query": "How do I export a table as CSV?",
+  "doc_id": "d06"
+ },
+ {
+  "qid": "q11",
+  "query": "How long does an export download link last?",
+  "doc_id": "d06"
+ },
+ {
+  "qid": "q12",
+  "query": "Can scheduled reports go to Slack?",
+  "doc_id": "d07"
+ },
+ {
+  "qid": "q13",
+  "query": "What happens if a scheduled report keeps failing?",
+  "doc_id": "d07"
+ },
+ {
+  "qid": "q14",
+  "query": "When does an invitation expire?",
+  "doc_id": "d08"
+ },
+ {
+  "qid": "q15",
+  "query": "Do pending invitations use a seat?",
+  "doc_id": "d08"
+ },
+ {
+  "qid": "q16",
+  "query": "What can an Editor do that a Viewer cannot?",
+  "doc_id": "d09"
+ },
+ {
+  "qid": "q17",
+  "query": "Which role manages billing?",
+  "doc_id": "d09"
+ },
+ {
+  "qid": "q18",
+  "query": "What credentials does the Postgres connector need?",
+  "doc_id": "d10"
+ },
+ {
+  "qid": "q19",
+  "query": "How often does Kestrel refresh database schema metadata?",
+  "doc_id": "d10"
+ },
+ {
+  "qid": "q20",
+  "query": "Who pays for BigQuery queries run through the connector?",
+  "doc_id": "d11"
+ },
+ {
+  "qid": "q21",
+  "query": "How are webhook payloads secured?",
+  "doc_id": "d12"
+ },
+ {
+  "qid": "q22",
+  "query": "How many times are failed alert deliveries retried?",
+  "doc_id": "d12"
+ },
+ {
+  "qid": "q23",
+  "query": "How often are alerts evaluated on the Starter plan?",
+  "doc_id": "d13"
+ },
+ {
+  "qid": "q24",
+  "query": "When are invoices issued?",
+  "doc_id": "d14"
+ },
+ {
+  "qid": "q25",
+  "query": "What happens if my payment fails?",
+  "doc_id": "d14"
+ },
+ {
+  "qid": "q26",
+  "query": "Is an upgrade prorated?",
+  "doc_id": "d15"
+ },
+ {
+  "qid": "q27",
+  "query": "Can I downgrade with more members than the new plan allows?",
+  "doc_id": "d15"
+ },
+ {
+  "qid": "q28",
+  "query": "Can password sign-in be disabled for everyone?",
+  "doc_id": "d16"
+ },
+ {
+  "qid": "q29",
+  "query": "What does the audit log record?",
+  "doc_id": "d17"
+ },
+ {
+  "qid": "q30",
+  "query": "Can I change my workspace region later?",
+  "doc_id": "d18"
+ },
+ {
+  "qid": "q31",
+  "query": "Do public dashboard links require login?",
+  "doc_id": "d19"
+ },
+ {
+  "qid": "q32",
+  "query": "How long do public links last?",
+  "doc_id": "d19"
+ },
+ {
+  "qid": "q33",
+  "query": "Why is my embedded dashboard blank?",
+  "doc_id": "d20"
+ },
+ {
+  "qid": "q34",
+  "query": "Can I create a dashboard on the mobile app?",
+  "doc_id": "d21"
+ },
+ {
+  "qid": "q35",
+  "query": "How long before an interactive query times out?",
+  "doc_id": "d22"
+ },
+ {
+  "qid": "q36",
+  "query": "How long are query results cached?",
+  "doc_id": "d23"
+ },
+ {
+  "qid": "q37",
+  "query": "What is the support response time on Enterprise?",
+  "doc_id": "d24"
+ },
+ {
+  "qid": "q38",
+  "query": "How much notice is given for planned maintenance?",
+  "doc_id": "d25"
+ },
+ {
+  "qid": "q39",
+  "query": "How do I recover if I lose my authenticator device?",
+  "doc_id": "d26"
+ },
+ {
+  "qid": "q40",
+  "query": "What happens to my data when a workspace is deleted?",
+  "doc_id": "d27"
+ },
+ {
+  "qid": "q41",
+  "query": "Are imported alerts active immediately?",
+  "doc_id": "d28"
+ },
+ {
+  "qid": "q42",
+  "query": "What fields does a webhook payload contain?",
+  "doc_id": "d29"
+ },
+ {
+  "qid": "q43",
+  "query": "What are the SLA credits below 95 percent availability?",
+  "doc_id": "d30"
+ },
+ {
+  "qid": "q44",
+  "query": "What is the maximum size of a webhook payload?",
+  "doc_id": "d29"
+ },
+ {
+  "qid": "q45",
+  "query": "How long does a workspace deletion grace period last?",
+  "doc_id": "d27"
+ }
+]
