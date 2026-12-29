@@ -1,672 +1,512 @@
+"""Document search: a single page over the hybrid retrieval API.
+
+The engine is unchanged: this page posts to the FastAPI service in
+src/api/main.py, which runs the hybrid retriever, the reranker, citation
+verification and the confidence gate. Everything here is presentation.
+"""
+
+from __future__ import annotations
+
 import os
 import time
+
 import httpx
 import streamlit as st
 
 API_BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")
+REQUEST_TIMEOUT = 180.0
 
-# --- Streamlit Page Configuration ---
 st.set_page_config(
-    page_title="RAG with Hybrid Search · Production Retrieval Engine",
-    page_icon="⚡",
-    layout="wide",
-    initial_sidebar_state="expanded",
+    page_title="Document search",
+    page_icon="",
+    layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
-# --- Professional Enterprise CSS (uiux-designer & frontend-expert) ---
-st.markdown("""
+st.markdown(
+    """
 <style>
-    /* Google Fonts & Root CSS Variables */
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
-    :root {
-        --bg-canvas: #090d16;
-        --bg-surface: #131b2e;
-        --bg-card-hover: #17223b;
-        --border-subtle: #202d45;
-        --border-active: #3b82f6;
-        --text-primary: #f8fafc;
-        --text-secondary: #94a3b8;
-        --text-muted: #64748b;
-        --brand-primary: #6366f1;
-        --brand-cyan: #06b6d4;
-        --status-success: #10b981;
-        --status-warning: #f59e0b;
-        --status-danger: #f43f5e;
+    .stApp { background: #0e1116; }
+    #MainMenu, header, footer { visibility: hidden; }
+    .block-container {
+        padding-top: 3rem;
+        padding-bottom: 4rem;
+        max-width: 720px;
     }
-
-    html, body, [class*="css"] {
-        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    html, body, [class*="css"], .stMarkdown, p, li, label, input, textarea, button {
+        font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
-    
-    code, pre {
-        font-family: 'JetBrains Mono', monospace !important;
+    h1 {
+        font-size: 30px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        color: #f2f4f8;
+        margin-bottom: 0.35rem;
     }
-
-    .main .block-container {
-        padding-top: 1.2rem;
-        padding-bottom: 2.5rem;
-        max-width: 1280px;
-    }
-
-    /* Top Ribbon Header */
-    .telemetry-ribbon {
-        background: linear-gradient(135deg, rgba(19, 27, 46, 0.95) 0%, rgba(9, 13, 22, 0.98) 100%);
-        border: 1px solid #202d45;
-        border-radius: 14px;
-        padding: 20px 24px;
-        margin-bottom: 22px;
-        backdrop-filter: blur(16px);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 16px;
-    }
-
-    .hero-title-group h1 {
-        font-size: 24px;
-        font-weight: 800;
-        margin: 0;
-        background: linear-gradient(90deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .hero-tagline {
-        font-size: 13px;
-        color: #94a3b8;
-        margin-top: 4px;
-        font-weight: 500;
-    }
-
-    .telemetry-badges {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-
-    .badge-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 12px;
-        border-radius: 9999px;
-        font-size: 11.5px;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        border: 1px solid transparent;
-    }
-
-    .badge-online {
-        background: rgba(16, 185, 129, 0.12);
-        color: #34d399;
-        border-color: rgba(16, 185, 129, 0.3);
-    }
-
-    .badge-offline {
-        background: rgba(244, 63, 94, 0.12);
-        color: #fb7185;
-        border-color: rgba(244, 63, 94, 0.3);
-    }
-
-    .badge-neutral {
-        background: rgba(99, 102, 241, 0.12);
-        color: #a5b4fc;
-        border-color: rgba(99, 102, 241, 0.28);
-    }
-
-    /* Metric Cards */
-    .metric-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 14px;
-        margin-bottom: 20px;
-    }
-
-    .metric-card {
-        background: #131b2e;
-        border: 1px solid #202d45;
-        border-radius: 12px;
-        padding: 16px;
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-
-    .metric-card:hover {
-        border-color: #3b82f6;
-        transform: translateY(-2px);
-    }
-
-    .metric-label {
-        font-size: 12px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #94a3b8;
-    }
-
-    .metric-value {
-        font-size: 26px;
-        font-weight: 800;
-        margin-top: 4px;
-        color: #f8fafc;
-    }
-
-    /* Grounded Answer Card */
-    .answer-card {
-        background: #111827;
-        border: 1px solid #1f2937;
-        border-left: 4px solid #6366f1;
-        border-radius: 12px;
-        padding: 22px;
-        margin: 18px 0;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    }
-
-    .answer-card.abstention {
-        border-left-color: #f59e0b;
-        background: rgba(245, 158, 11, 0.04);
-    }
-
-    .answer-text {
+    .lede {
+        color: #99a1ad;
         font-size: 15.5px;
+        line-height: 1.6;
+        margin: 0 0 1.8rem 0;
+        max-width: 34rem;
+    }
+    .label {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #7f8894;
+        margin: 0 0 0.45rem 0;
+        padding-top: 1.7rem;
+    }
+    .label:first-child { padding-top: 0; }
+    div[data-testid="stExpander"] { margin-top: 1rem; }
+    .answer {
+        font-size: 17px;
         line-height: 1.7;
-        color: #f3f4f6;
+        color: #eceff4;
+        white-space: pre-wrap;
+        margin: 0.2rem 0 0.9rem 0;
     }
-
-    /* Citations Visualizer */
-    .citation-card {
-        background: #131b2e;
-        border: 1px solid #202d45;
-        border-radius: 10px;
-        padding: 14px 18px;
-        margin-bottom: 10px;
-        transition: border-color 0.2s ease;
+    .refusal {
+        font-size: 17px;
+        line-height: 1.65;
+        color: #eceff4;
+        margin: 0.2rem 0 0.5rem 0;
     }
-
-    .citation-card.supported {
-        border-left: 4px solid #10b981;
+    .muted { color: #99a1ad; font-size: 14px; line-height: 1.6; }
+    .source {
+        border-left: 2px solid #2b3340;
+        padding: 0.1rem 0 0.1rem 0.9rem;
+        margin: 0.6rem 0 0.9rem 0;
     }
-
-    .citation-card.unsupported {
-        border-left: 4px solid #f43f5e;
+    .source-title { color: #e6e9ee; font-size: 14.5px; font-weight: 600; }
+    .source-meta { color: #7f8894; font-size: 12.5px; }
+    .source-text {
+        color: #aab2bd;
+        font-size: 13.5px;
+        line-height: 1.6;
+        margin-top: 0.35rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
-
-    /* Strategy Card */
-    .strategy-card {
-        background: #131b2e;
-        border: 1px solid #202d45;
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 14px;
+    .conf-line {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        margin-top: 0.2rem;
     }
-
-    /* Skeleton Placeholder (Frontend Expert: prevent layout shift) */
-    @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.4; }
-    }
-    .skeleton-box {
-        animation: pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        background: #1e293b;
-        border-radius: 8px;
-    }
-
-    /* Button Styling Overrides */
-    div.stButton > button {
+    .conf-word { font-size: 14px; font-weight: 650; }
+    .conf-high { color: #6ee7a8; }
+    .conf-fair { color: #e6d08a; }
+    .conf-low  { color: #f0a37e; }
+    .conf-note { color: #99a1ad; font-size: 13.5px; line-height: 1.6; }
+    div[data-testid="stForm"] { border: none; padding: 0; }
+    .stButton > button, div[data-testid="stFormSubmitButton"] > button {
+        background-color: #1b2431 !important;
+        color: #e8ebf0 !important;
+        border: 1px solid #2b3648 !important;
         border-radius: 8px;
         font-weight: 600;
-        font-size: 13.5px;
-        transition: all 0.2s ease;
+        padding: 0.6rem 1.1rem;
+    }
+    .stButton > button:hover, div[data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #232e3f !important;
+        border-color: #3b4960 !important;
+        color: #ffffff !important;
+    }
+    .stTextInput input {
+        font-size: 16px;
+        padding: 0.7rem 0.9rem;
+        border-radius: 8px;
+    }
+    div[data-testid="stExpander"] details {
+        border: 1px solid #1d232c;
+        border-radius: 8px;
+        background: #11151b;
+    }
+    hr { border-color: #1d232c; }
+    @media (max-width: 520px) {
+        .block-container { padding-top: 1.6rem; }
+        h1 { font-size: 25px; }
+        .answer, .refusal { font-size: 16px; }
+        .lede { font-size: 14.5px; }
     }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
+
+CONFIDENCE_WORDS = [
+    (0.75, "High", "conf-high"),
+    (0.50, "Fair", "conf-fair"),
+    (0.30, "Low", "conf-low"),
+    (0.00, "Very low", "conf-low"),
+]
 
 
-# --- System Health Fetcher ---
-def get_system_health():
+def confidence_words(composite: float) -> tuple[str, str]:
+    for cut, word, css in CONFIDENCE_WORDS:
+        if composite >= cut:
+            return word, css
+    return "Very low", "conf-low"
+
+
+def service_state() -> tuple[bool, int, bool]:
+    """Return (reachable, indexed chunks, model server up)."""
     try:
-        r = httpx.get(f"{API_BASE}/health", timeout=3.0)
-        if r.status_code == 200:
-            return r.json()
+        resp = httpx.get(f"{API_BASE}/health", timeout=4.0)
+        resp.raise_for_status()
+        data = resp.json()
+        return True, int(data.get("indexed_chunks", 0)), bool(data.get("ollama_available", False))
     except Exception:
-        pass
-    return {"status": "error", "indexed_chunks": 0, "ollama_available": False}
+        return False, 0, False
 
 
-health_data = get_system_health()
-ollama_active = health_data.get("ollama_available", False)
-chunk_count = health_data.get("indexed_chunks", 0)
-
-# --- Top Telemetry Ribbon ---
-ollama_badge_class = "badge-online" if ollama_active else "badge-offline"
-ollama_status_text = "Ollama Active" if ollama_active else "Ollama Offline"
-
-st.markdown(f"""
-<div class="telemetry-ribbon">
-    <div class="hero-title-group">
-        <h1>⚡ RAG with Hybrid Search</h1>
-        <div class="hero-tagline">
-            Dual Dense Vector + BM25 Keyword Hybrid Search · Parallel Cross-Encoder Reranker · Factual Citation Verification · 100% Offline
-        </div>
-    </div>
-    <div class="telemetry-badges">
-        <span class="badge-pill {ollama_badge_class}">● {ollama_status_text}</span>
-        <span class="badge-pill badge-neutral">⚡ ChromaDB Cosine</span>
-        <span class="badge-pill badge-neutral">🔍 BM25Okapi</span>
-        <span class="badge-pill badge-neutral">🚀 Parallel Engine</span>
-        <span class="badge-pill badge-neutral">📚 {chunk_count:,} Chunks Indexed</span>
-    </div>
-</div>
-""", unsafe_allow_html=True)
+SOURCE_TYPES = {
+    "knowledge_base": "Knowledge base",
+    "pdf": "PDF",
+    "md": "Markdown",
+    "txt": "Text",
+    "html": "Web page",
+    "htm": "Web page",
+}
 
 
-# --- Sidebar Navigation & Tuners ---
-with st.sidebar:
-    st.markdown("### 🎛️ Retrieval Engine Tuning")
-    
-    retrieval_mode = st.radio(
-        "Search Strategy",
-        ["hybrid", "dense", "sparse"],
-        format_func=lambda x: {
-            "hybrid": "⚡ Hybrid (Vectors + BM25)",
-            "dense": "🎯 Dense Vectors Only",
-            "sparse": "🔍 Sparse BM25 Only",
-        }[x],
-        help="Hybrid applies Reciprocal Rank Fusion to merge semantic vectors and exact keyword matches."
+def source_block(chunk: dict, index: int, show_text: bool = True) -> str:
+    meta = chunk.get("metadata") or {}
+    title = meta.get("title") or meta.get("filename") or "Untitled document"
+    source_type = SOURCE_TYPES.get(meta.get("source_type") or "", meta.get("source_type") or "Document")
+    bits = [f"{source_type}", f"passage {index}"]
+    if meta.get("page"):
+        bits.insert(0, f"page {meta['page']}")
+    excerpt = (chunk.get("content") or "").strip()
+    if excerpt.lower().startswith(title.lower()):
+        excerpt = excerpt[len(title):].lstrip(". ").strip()
+    if len(excerpt) > 320:
+        excerpt = excerpt[:317].rstrip() + "..."
+    text_html = f'<div class="source-text">{excerpt}</div>' if show_text and excerpt else ""
+    return (
+        f'<div class="source"><div class="source-title">{title}</div>'
+        f'<div class="source-meta">{" &middot; ".join(bits)}</div>{text_html}</div>'
     )
 
-    use_reranker = st.toggle(
-        "Cross-Encoder Reranker",
-        value=False,
-        help="Applies an LLM judge to score top-20 candidate passages down to top-5 for maximum precision."
-    )
 
-    if retrieval_mode == "hybrid":
-        st.markdown("#### RRF Weight Distribution")
-        st.caption("Reciprocal Rank Fusion equation:")
-        st.latex(r"RRF(d) = w_d \cdot \frac{1}{60 + r_d} + w_s \cdot \frac{1}{60 + r_s}")
-        col_w1, col_w2 = st.columns(2)
-        with col_w1:
-            dense_weight = st.slider("Dense (Vectors)", 0.0, 1.0, 0.7, 0.05)
-        with col_w2:
-            sparse_weight = st.slider("Sparse (BM25)", 0.0, 1.0, 0.3, 0.05)
-    else:
-        dense_weight, sparse_weight = 0.7, 0.3
-
-    st.markdown("---")
-    st.markdown("### 📡 Engine Telemetry")
-    st.markdown(f"""
-    - **API Base:** `{API_BASE}`
-    - **Embeddings:** `nomic-embed-text (768d)`
-    - **Inference LLM:** `llama3.2:1b (Ollama)`
-    - **Knowledge Base:** `{chunk_count:,} chunks`
-    """)
-
-    st.markdown("---")
-    with st.expander("🛡️ Maintenance & Reset", expanded=False):
-        st.caption("Purge all documents from ChromaDB and the BM25 index.")
-        if st.button("🗑️ Reset Knowledge Base", type="secondary", use_container_width=True):
-            try:
-                res = httpx.post(f"{API_BASE}/v1/clear", timeout=10.0)
-                if res.status_code == 200:
-                    st.toast("Knowledge base cleared successfully!", icon="✅")
-                    time.sleep(1)
-                    st.rerun()
-                else:
-                    st.toast(f"Reset failed: {res.text}", icon="❌")
-            except Exception as e:
-                st.toast(f"Error resetting: {e}", icon="⚠️")
+def refusal_parts(answer: str) -> tuple[str, str]:
+    """Split the pipeline's refusal into (partial answer, rest)."""
+    partial = ""
+    body = answer or ""
+    marker = "Partial answer (low confidence):"
+    if body.startswith(marker):
+        partial, _, body = body.partition("\n\n---\n")
+        partial = partial[len(marker):].strip()
+    cut = body.find("What I found:")
+    if cut != -1:
+        body = body[:cut]
+    return partial, body.strip()
 
 
-# --- Main Tab View ---
-tab_chat, tab_upload, tab_compare, tab_docs = st.tabs([
-    "💬 Search & Grounded Q&A",
-    "📤 Document Ingestion Studio",
-    "⚖️ Hybrid vs. Dense A/B Arena",
-    "📚 Document Repository"
-])
+def render_result(data: dict, elapsed: float) -> None:
+    is_confident = bool(data.get("is_confident", True))
+    answer = data.get("answer", "") or ""
+    chunks = data.get("context_chunks") or []
+    citations = data.get("citations") or []
+    conf = data.get("confidence") or {}
+    composite = float(conf.get("composite", 0.0))
 
+    if is_confident:
+        st.markdown('<div class="label">Answer</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="answer">{answer}</div>', unsafe_allow_html=True)
 
-# =========================================================================
-# TAB 1: Search & Grounded Q&A
-# =========================================================================
-with tab_chat:
-    # Example Prompt Suggestions (Pill Cards)
-    st.markdown("**💡 Quick Query Starters:**")
-    col_p1, col_p2, col_p3 = st.columns(3)
-    if col_p1.button("⚡ Deployment guidelines & rate limits?", use_container_width=True):
-        st.session_state["query_input"] = "What are the deployment guidelines and rate limits?"
-    if col_p2.button("📄 Confluence documentation rules?", use_container_width=True):
-        st.session_state["query_input"] = "What information is described in Confluence documents?"
-    if col_p3.button("❓ Out-of-scope test (chocolate cake)?", use_container_width=True):
-        st.session_state["query_input"] = "What is the recipe for baking chocolate cake?"
+        if chunks:
+            st.markdown('<div class="label">Where this came from</div>', unsafe_allow_html=True)
+            st.markdown(source_block(chunks[0], 1), unsafe_allow_html=True)
 
-    default_q = st.session_state.get("query_input", "")
-    query = st.text_input(
-        "Enter your query across indexed documents:",
-        value=default_q,
-        placeholder="e.g., What are the deployment guidelines and rate limits?",
-        key="main_query_input"
-    )
-
-    col_btn1, col_btn2 = st.columns([1, 4])
-    with col_btn1:
-        submit = st.button("🔍 Search & Generate", type="primary", use_container_width=True)
-
-    if submit and query:
-        if chunk_count == 0:
-            st.warning("⚠️ No documents indexed yet. Please upload files in the 'Document Ingestion Studio' tab.")
-        else:
-            with st.spinner("Executing retrieval fusion, LLM inference, and citation verification..."):
-                start_time = time.time()
-                try:
-                    payload = {
-                        "question": query,
-                        "retrieval_mode": retrieval_mode,
-                        "use_reranker": use_reranker,
-                        "dense_weight": dense_weight,
-                        "sparse_weight": sparse_weight,
-                    }
-                    resp = httpx.post(f"{API_BASE}/v1/ask", json=payload, timeout=120.0)
-                    elapsed = time.time() - start_time
-
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        is_confident = data.get("is_confident", True)
-                        answer = data.get("answer", "")
-                        citations = data.get("citations", [])
-                        chunks = data.get("context_chunks", [])
-                        conf = data.get("confidence", {})
-
-                        # Render Grounded Answer Card
-                        abstention_class = "" if is_confident else "abstention"
-                        badge_label = "Verified Grounded Answer" if is_confident else "Low-Confidence Abstention"
-                        badge_color = "#10b981" if is_confident else "#f59e0b"
-
-                        st.markdown(f"""
-                        <div class="answer-card {abstention_class}">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                <span style="font-weight: 700; font-size: 13px; color: {badge_color}; text-transform: uppercase; letter-spacing: 0.05em;">
-                                    ● {badge_label}
-                                </span>
-                                <span style="font-size: 12px; color: #94a3b8;">
-                                    ⏱️ {elapsed:.2f}s · Mode: <code>{retrieval_mode}</code> · Reranker: <code>{use_reranker}</code>
-                                </span>
-                            </div>
-                            <div class="answer-text">
-                                {answer}
-                            </div>
-                        </div>
-                        """, unsafe_allow_html=True)
-
-                        if not is_confident:
-                            st.warning("⚠️ **Abstention Triggered**: Grounding confidence fell below the safety threshold. The model declined to extrapolate and provided partial factual findings above.")
-
-                        # Confidence Gauge Metrics (3D Telemetry)
-                        st.markdown("### 🎯 3D Confidence Score Breakdown")
-                        comp_score = conf.get("composite", 0.0)
-                        ret_score = conf.get("retrieval_confidence", 0.0)
-                        cit_score = conf.get("citation_coverage", 0.0)
-                        ans_score = conf.get("answer_completeness", 0.0)
-
-                        col_m1, col_m2, col_m3, col_m4 = st.columns(4)
-                        col_m1.metric("Composite Score", f"{comp_score:.1%}")
-                        col_m2.metric("Retrieval Relevance", f"{ret_score:.1%}")
-                        col_m3.metric("Citation Coverage", f"{cit_score:.1%}")
-                        col_m4.metric("Answer Completeness", f"{ans_score:.1%}")
-
-                        # Progress Bar Color Gauge
-                        st.progress(min(max(comp_score, 0.0), 1.0))
-
-                        # Citations Section
-                        if citations:
-                            st.markdown(f"### 🛡️ Verified Inline Citations ({len(citations)} references verified)")
-                            for cit in citations:
-                                supported = cit.get("supported", False)
-                                status_text = "SUPPORTED CLAIM" if supported else "UNSUPPORTED CLAIM"
-                                card_class = "supported" if supported else "unsupported"
-                                status_color = "#10b981" if supported else "#f43f5e"
-
-                                st.markdown(f"""
-                                <div class="citation-card {card_class}">
-                                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                                        <b style="color: {status_color}; font-size: 13px;">[{cit.get('citation_id')}] {status_text}</b>
-                                        <code style="font-size: 11px;">{cit.get('source_chunk_id')}</code>
-                                    </div>
-                                    <div style="font-size: 13.5px; color: #e2e8f0; margin-bottom: 4px;">
-                                        <b>Claimed:</b> <i>"{cit.get('claim')}"</i>
-                                    </div>
-                                </div>
-                                """, unsafe_allow_html=True)
-
-                        # Retrieved Passages Explorer
-                        if chunks:
-                            with st.expander(f"📑 Retrieved Context Passages ({len(chunks)} chunks used)"):
-                                for idx, ch in enumerate(chunks, 1):
-                                    st.markdown(f"**[{idx}] {ch['metadata'].get('title', 'Document')}** — `Score: {ch['score']:.4f}` | `Source: {ch['metadata'].get('source_type', 'txt')}`")
-                                    st.code(ch.get("content", ""), language="text")
-
-                    else:
-                        st.error(f"Error {resp.status_code}: {resp.text}")
-                except Exception as e:
-                    st.error(f"Inference request failed: {e}")
-
-
-# =========================================================================
-# TAB 2: Document Ingestion Studio
-# =========================================================================
-with tab_upload:
-    st.subheader("📤 Ingest Custom Knowledge into the Pipeline")
-    st.markdown("Upload files (**PDF, Markdown, HTML, Plain Text**). The pipeline will parse document structures, apply your selected chunking strategy, generate 768-dim embeddings via local Ollama `nomic-embed-text`, prune near-duplicates, and dual-index into ChromaDB and BM25.")
-
-    up_col1, up_col2 = st.columns([2, 1])
-
-    with up_col1:
-        uploaded_files = st.file_uploader(
-            "Select files from your computer:",
-            type=["pdf", "md", "txt", "html", "htm"],
-            accept_multiple_files=True,
-            help="Supported formats: PDF (.pdf), Markdown (.md), Plain Text (.txt), HTML (.html, .htm)"
+        word, css = confidence_words(composite)
+        st.markdown(
+            f'<div class="conf-line"><span class="conf-word {css}">{word} confidence</span>'
+            f'<span class="conf-note">{composite:.2f} out of 1.00, from how well the passages matched '
+            f"the question, how many claims had a source behind them, and how completely the answer "
+            f"covered the question.</span></div>",
+            unsafe_allow_html=True,
         )
 
-    with up_col2:
-        chunk_strat = st.selectbox(
-            "Chunking Strategy",
-            ["recursive", "fixed_size", "semantic"],
-            help="Recursive is recommended for Markdown and structured technical documentation with section headers."
-        )
-
-        st.markdown(f"""
-        <div class="strategy-card">
-            <b style="color: #38bdf8;">Strategy: {chunk_strat.capitalize()}</b><br>
-            <span style="font-size: 12px; color: #94a3b8;">
-                {"Splits recursively on markdown & document headers to preserve semantic boundaries." if chunk_strat == "recursive" else
-                 "Uses sliding fixed-token windows with 50-token overlap." if chunk_strat == "fixed_size" else
-                 "Splits sentences based on embedding cosine similarity dropoffs."}
-            </span>
-        </div>
-        """, unsafe_allow_html=True)
-
-    if uploaded_files:
-        st.info(f"📁 Selected **{len(uploaded_files)}** file(s): " + ", ".join([f"`{f.name}`" for f in uploaded_files]))
-
-        if st.button("🚀 Process & Dual-Index Documents", type="primary"):
-            progress_bar = st.progress(0)
-            status_text = st.empty()
-
-            status_text.text("Preparing document streams...")
-            progress_bar.progress(15)
-
-            try:
-                files_payload = []
-                for uf in uploaded_files:
-                    files_payload.append(
-                        ("files", (uf.name, uf.getvalue(), uf.type or "application/octet-stream"))
+        with st.expander("Check the answer"):
+            retrieval = float(conf.get("retrieval_confidence", 0.0))
+            coverage = float(conf.get("citation_coverage", 0.0))
+            completeness = float(conf.get("answer_completeness", 0.0))
+            st.markdown(
+                f'<div class="muted">Passages matched the question: {retrieval:.2f}. '
+                f"Claims with a source behind them: {coverage:.2f}. "
+                f"How completely the answer covered the question: {completeness:.2f}.<br><br>"
+                f"Answered in {elapsed:.1f}s.</div>",
+                unsafe_allow_html=True,
+            )
+            if citations:
+                supported = sum(1 for c in citations if c.get("supported"))
+                st.markdown(
+                    f'<div class="muted">{supported} of {len(citations)} claims checked against '
+                    f"their source passage.</div>",
+                    unsafe_allow_html=True,
+                )
+                for cit in citations:
+                    flag = "supported" if cit.get("supported") else "not supported"
+                    st.markdown(
+                        f'<div class="muted">&middot; [{cit.get("citation_id")}] {flag}: '
+                        f'"{cit.get("claim", "")}"</div>',
+                        unsafe_allow_html=True,
                     )
+            if len(chunks) > 1:
+                st.markdown('<div class="label">Other passages it read</div>', unsafe_allow_html=True)
+                for i, chunk in enumerate(chunks[1:], start=2):
+                    st.markdown(source_block(chunk, i, show_text=False), unsafe_allow_html=True)
+        return
 
-                status_text.text("Computing embeddings with Ollama & indexing into ChromaDB + BM25...")
-                progress_bar.progress(55)
+    # Refusal: say plainly what happened, keep it calm, show what it did find.
+    partial, body = refusal_parts(answer)
+    if not chunks:
+        st.markdown('<div class="label">No answer</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="refusal">Nothing in your documents matches this question.</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="muted">Add the document that covers it under "Add documents" below, '
+            "then ask again.</div>",
+            unsafe_allow_html=True,
+        )
+        return
 
+    st.markdown('<div class="label">No answer</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="refusal">I could not answer this from your documents. '
+        "The passages below were the closest match, and none of them covered the question.</div>",
+        unsafe_allow_html=True,
+    )
+    if partial:
+        st.markdown('<div class="label">Partial answer, not confirmed</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="answer">{partial}</div>', unsafe_allow_html=True)
+
+    word, css = confidence_words(composite)
+    st.markdown(
+        f'<div class="conf-line"><span class="conf-word {css}">{word} confidence</span>'
+        f'<span class="conf-note">{composite:.2f} out of 1.00, below the 0.30 it needs before '
+        f"it will answer.</span></div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown('<div class="label">Closest passages</div>', unsafe_allow_html=True)
+    for i, chunk in enumerate(chunks[:3], start=1):
+        st.markdown(source_block(chunk, i), unsafe_allow_html=True)
+
+
+# --- page ---------------------------------------------------------------
+
+st.markdown("# Document search")
+st.markdown(
+    '<p class="lede">Ask a question about the documents in this workspace. The answer is written '
+    "only from those passages, and it shows the one it came from. If the documents do not cover "
+    "the question, it says so instead of guessing.</p>",
+    unsafe_allow_html=True,
+)
+
+reachable, indexed, model_up = service_state()
+if not reachable:
+    st.markdown(
+        '<div class="muted">The search service is not running. Start it with '
+        "<code>uvicorn src.api.main:app</code>, then reload this page.</div>",
+        unsafe_allow_html=True,
+    )
+
+with st.form("ask", clear_on_submit=False):
+    question = st.text_input(
+        "Question",
+        placeholder="What do you want to know?",
+        label_visibility="collapsed",
+        key="question",
+    )
+    submitted = st.form_submit_button("Search", type="primary", use_container_width=True)
+
+if submitted and question.strip():
+    if not reachable:
+        st.markdown('<div class="muted">The search service is not running, so nothing was sent.</div>',
+                    unsafe_allow_html=True)
+    elif indexed == 0:
+        st.markdown(
+            '<div class="muted">No documents are indexed yet. Add one under "Add documents" below.</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        settings = st.session_state.get("settings", {})
+        payload = {
+            "question": question.strip(),
+            "retrieval_mode": settings.get("mode", "hybrid"),
+            "use_reranker": settings.get("reranker", True),
+            "dense_weight": settings.get("dense", 0.7),
+            "sparse_weight": settings.get("sparse", 0.3),
+        }
+        started = time.time()
+        try:
+            with st.spinner("Reading the documents..."):
+                resp = httpx.post(f"{API_BASE}/v1/ask", json=payload, timeout=REQUEST_TIMEOUT)
+            elapsed = time.time() - started
+            if resp.status_code == 200:
+                st.session_state["last_result"] = resp.json()
+                st.session_state["last_elapsed"] = elapsed
+            else:
+                detail = resp.json().get("detail", resp.text) if resp.headers.get("content-type", "").startswith("application/json") else resp.text
+                st.markdown(f'<div class="muted">The search service answered with an error: {detail}</div>',
+                            unsafe_allow_html=True)
+        except Exception as exc:  # service died mid-request
+            st.markdown(
+                f'<div class="muted">The request did not finish: {exc}. Is the model server running?</div>',
+                unsafe_allow_html=True,
+            )
+
+if "last_result" in st.session_state:
+    st.divider()
+    render_result(st.session_state["last_result"], st.session_state.get("last_elapsed", 0.0))
+
+st.divider()
+
+# --- settings -----------------------------------------------------------
+with st.expander("Search settings"):
+    st.markdown(
+        '<div class="muted">These change how the passages are found. The defaults are what the '
+        "evaluation numbers were measured with.</div>",
+        unsafe_allow_html=True,
+    )
+    mode = st.radio("Search", ["hybrid", "dense", "sparse"], horizontal=True, index=0,
+                    format_func=lambda m: {"hybrid": "Hybrid (vectors + keywords)",
+                                           "dense": "Vectors only",
+                                           "sparse": "Keywords only"}[m])
+    reranker = st.toggle("Second scoring pass over the top passages", value=True)
+    dense_weight, sparse_weight = 0.7, 0.3
+    if mode == "hybrid":
+        st.markdown('<div class="muted">How much each list counts.</div>', unsafe_allow_html=True)
+        dense_weight = st.slider("Vectors", 0.0, 1.0, 0.7, 0.05)
+        sparse_weight = round(1.0 - dense_weight, 2)
+        st.markdown(f'<div class="muted">Keywords: {sparse_weight:.2f}</div>', unsafe_allow_html=True)
+    st.session_state["settings"] = {
+        "mode": mode, "reranker": reranker, "dense": dense_weight, "sparse": sparse_weight,
+    }
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+    st.markdown('<div class="muted">Clearing removes every indexed document.</div>', unsafe_allow_html=True)
+    confirm = st.checkbox("I want to clear the knowledge base")
+    if st.button("Clear documents", disabled=not confirm):
+        try:
+            resp = httpx.post(f"{API_BASE}/v1/clear", timeout=60.0)
+            resp.raise_for_status()
+            st.session_state.pop("last_result", None)
+            st.success("Knowledge base cleared.")
+            st.rerun()
+        except Exception as exc:
+            st.error(f"Could not clear the knowledge base: {exc}")
+
+# --- add documents ------------------------------------------------------
+with st.expander("Add documents"):
+    st.markdown(
+        '<div class="muted">PDF, Markdown, HTML and plain text. Text is split into passages, '
+        "embedded on this machine and added to both indexes.</div>",
+        unsafe_allow_html=True,
+    )
+    uploaded = st.file_uploader(
+        "Choose files", type=["pdf", "md", "txt", "html", "htm"], accept_multiple_files=True,
+        label_visibility="collapsed",
+    )
+    strategy = st.selectbox(
+        "How to split the text",
+        ["recursive", "fixed_size", "semantic"],
+        format_func=lambda s: {"recursive": "By headings and paragraphs (recommended)",
+                               "fixed_size": "Fixed length blocks",
+                               "semantic": "Where the topic changes"}[s],
+    )
+    if uploaded:
+        st.markdown(
+            f'<div class="muted">{len(uploaded)} file(s): '
+            + ", ".join(f.name for f in uploaded) + "</div>",
+            unsafe_allow_html=True,
+        )
+    if st.button("Add to index", disabled=not uploaded, type="primary"):
+        progress = st.progress(0.0)
+        added = 0
+        for i, file in enumerate(uploaded or [], start=1):
+            try:
+                files = {"file": (file.name, file.getvalue(), file.type or "application/octet-stream")}
                 resp = httpx.post(
                     f"{API_BASE}/v1/upload",
-                    files=files_payload,
-                    data={"chunking_strategy": chunk_strat},
+                    files=files,
+                    data={"chunking_strategy": strategy},
                     timeout=300.0,
                 )
-
-                progress_bar.progress(100)
                 if resp.status_code == 200:
-                    res_data = resp.json()
-                    status_text.text("Indexing completed successfully!")
-                    st.toast(f"Indexed {res_data['documents']} documents into {res_data['chunks_indexed']} chunks!", icon="🎉")
-                    time.sleep(1.2)
-                    st.rerun()
+                    added += 1
                 else:
-                    status_text.text("Upload failed.")
-                    st.error(f"Error {resp.status_code}: {resp.text}")
-            except Exception as e:
-                status_text.text("Exception encountered.")
-                st.error(f"Upload failed: {e}")
+                    st.markdown(f'<div class="muted">{file.name}: {resp.text}</div>',
+                                unsafe_allow_html=True)
+            except Exception as exc:
+                st.markdown(f'<div class="muted">{file.name}: {exc}</div>', unsafe_allow_html=True)
+            progress.progress(i / max(len(uploaded), 1))
+        if added:
+            st.success(f"Added {added} file(s).")
+            st.rerun()
 
-    st.markdown("---")
-    st.subheader("📦 Or Ingest Benchmark Corpus (500K+ Q&A Benchmark)")
-    st.caption("Load a batch from the 500K+ benchmark dataset (Confluence, GitHub, Slack, Gmail, Jira).")
-
-    b_col1, b_col2, b_col3 = st.columns([1, 1, 1])
-    with b_col1:
-        bench_count = st.selectbox("Sample Batch Size", [25, 50, 100, 250], index=0)
-    with b_col2:
-        bench_strat = st.selectbox("Benchmark Chunking Strategy", ["recursive", "fixed_size", "semantic"])
-    with b_col3:
-        st.write("")
-        st.write("")
-        bench_ingest = st.button("📥 Ingest Benchmark Batch", use_container_width=True)
-
-    if bench_ingest:
-        with st.spinner(f"Ingesting {bench_count} benchmark documents..."):
-            try:
+    st.markdown("<hr>", unsafe_allow_html=True)
+    st.markdown(
+        '<div class="muted">Or load a batch from the bundled enterprise benchmark set '
+        "(Confluence, GitHub, Slack, Gmail, Jira).</div>",
+        unsafe_allow_html=True,
+    )
+    batch = st.selectbox("Batch size", [25, 50, 100, 250], index=0)
+    batch_strategy = st.selectbox(
+        "Split for the batch", ["recursive", "fixed_size", "semantic"], key="batch_strategy",
+        format_func=lambda s: {"recursive": "By headings and paragraphs",
+                               "fixed_size": "Fixed length blocks",
+                               "semantic": "Where the topic changes"}[s],
+    )
+    if st.button("Load batch"):
+        try:
+            with st.spinner(f"Loading {batch} documents..."):
                 resp = httpx.post(
                     f"{API_BASE}/v1/ingest",
-                    json={"max_docs": int(bench_count), "chunking_strategy": bench_strat},
-                    timeout=300.0,
+                    json={"max_docs": batch, "chunking_strategy": batch_strategy},
+                    timeout=600.0,
                 )
-                if resp.status_code == 200:
-                    d = resp.json()
-                    st.toast(f"Ingested {d['documents']} docs into {d['chunks_indexed']} chunks!", icon="✅")
-                    time.sleep(1)
-                    st.rerun()
-                else:
-                    st.error(f"Error: {resp.text}")
-            except Exception as e:
-                st.error(f"Failed: {e}")
-
-
-# =========================================================================
-# TAB 3: Hybrid vs. Dense A/B Arena
-# =========================================================================
-with tab_compare:
-    st.subheader("⚖️ Side-by-Side: Hybrid Search (RRF) vs. Pure Dense Vectors")
-    st.markdown("Compare how combining dense semantic embeddings with sparse BM25 keyword matching fixes semantic drift, catches exact function names and identifiers, and improves factual retrieval confidence.")
-
-    comp_query = st.text_input(
-        "Enter question for side-by-side benchmark:",
-        value=default_q or "What are the deployment guidelines and rate limits?",
-        key="comp_query_input"
-    )
-
-    if st.button("⚡ Run Comparative Benchmark", type="primary"):
-        with st.spinner("Running both retrieval pipelines in parallel..."):
-            col_left, col_right = st.columns(2)
-
-            # Hybrid Run
-            with col_left:
-                st.markdown("#### ⚡ Hybrid Search (Dense + BM25)")
-                try:
-                    t0 = time.time()
-                    resp_h = httpx.post(
-                        f"{API_BASE}/v1/ask",
-                        json={
-                            "question": comp_query,
-                            "retrieval_mode": "hybrid",
-                            "use_reranker": False,
-                            "dense_weight": dense_weight,
-                            "sparse_weight": sparse_weight
-                        },
-                        timeout=120.0
-                    )
-                    t_h = time.time() - t0
-                    if resp_h.status_code == 200:
-                        data_h = resp_h.json()
-                        st.markdown(f"> {data_h['answer']}")
-                        st.metric("Hybrid Confidence", f"{data_h['confidence']['composite']:.1%}", f"Latency: {t_h:.2f}s")
-                        st.caption(f"Retrieved Passages: {len(data_h['context_chunks'])}")
-                    else:
-                        st.error(resp_h.text)
-                except Exception as e:
-                    st.error(str(e))
-
-            # Dense-Only Run
-            with col_right:
-                st.markdown("#### 🎯 Dense Vector Only (No BM25)")
-                try:
-                    t0 = time.time()
-                    resp_d = httpx.post(
-                        f"{API_BASE}/v1/ask",
-                        json={
-                            "question": comp_query,
-                            "retrieval_mode": "dense",
-                            "use_reranker": False
-                        },
-                        timeout=120.0
-                    )
-                    t_d = time.time() - t0
-                    if resp_d.status_code == 200:
-                        data_d = resp_d.json()
-                        st.markdown(f"> {data_d['answer']}")
-                        st.metric("Dense Confidence", f"{data_d['confidence']['composite']:.1%}", f"Latency: {t_d:.2f}s")
-                        st.caption(f"Retrieved Passages: {len(data_d['context_chunks'])}")
-                    else:
-                        st.error(resp_d.text)
-                except Exception as e:
-                    st.error(str(e))
-
-
-# =========================================================================
-# TAB 4: Document Repository
-# =========================================================================
-with tab_docs:
-    st.subheader("📚 Active Knowledge Base Documents")
-    try:
-        r = httpx.get(f"{API_BASE}/v1/documents", timeout=5.0)
-        if r.status_code == 200:
-            doc_data = r.json()
-            total_docs = doc_data.get("total", 0)
-            documents = doc_data.get("documents", [])
-
-            col_stat1, col_stat2 = st.columns([1, 3])
-            with col_stat1:
-                st.metric("Total Indexed Documents", total_docs)
-
-            if documents:
-                table_rows = []
-                for d in documents:
-                    table_rows.append({
-                        "Document ID": d["doc_id"],
-                        "Title": d.get("title") or "Untitled",
-                        "Source Format": d.get("source_type", "unknown").upper(),
-                        "Characters": f"{d.get('char_count', 0):,}",
-                    })
-                st.dataframe(table_rows, use_container_width=True)
+            if resp.status_code == 200:
+                data = resp.json()
+                st.success(f"Added {data.get('documents', 0)} documents as {data.get('chunks_indexed', 0)} passages.")
+                st.rerun()
             else:
-                st.info("No documents indexed yet. Use the 'Document Ingestion Studio' tab to upload documents.")
-        else:
-            st.error("Failed to load document catalog.")
-    except Exception as e:
-        st.error(f"Error connecting to backend API: {e}")
+                st.markdown(f'<div class="muted">{resp.text}</div>', unsafe_allow_html=True)
+        except Exception as exc:
+            st.markdown(f'<div class="muted">{exc}</div>', unsafe_allow_html=True)
+
+# --- documents ----------------------------------------------------------
+with st.expander("Documents in the index"):
+    if not reachable:
+        st.markdown('<div class="muted">The search service is not running.</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="muted">{indexed} passages indexed.</div>', unsafe_allow_html=True)
+        try:
+            resp = httpx.get(f"{API_BASE}/v1/documents", timeout=30.0)
+            if resp.status_code == 200:
+                docs = resp.json().get("documents", [])
+                if docs:
+                    st.dataframe(
+                        [{"Document": d.get("title", ""), "Type": d.get("source_type", ""),
+                          "Characters": d.get("char_count", 0)} for d in docs],
+                        use_container_width=True, hide_index=True,
+                    )
+                else:
+                    st.markdown('<div class="muted">No documents yet.</div>', unsafe_allow_html=True)
+        except Exception as exc:
+            st.markdown(f'<div class="muted">{exc}</div>', unsafe_allow_html=True)
+
+st.markdown(
+    '<div class="muted" style="margin-top:2.5rem">Everything runs on this machine. '
+    "Answers come from the model you started locally; nothing is sent to a cloud service.</div>",
+    unsafe_allow_html=True,
+)
