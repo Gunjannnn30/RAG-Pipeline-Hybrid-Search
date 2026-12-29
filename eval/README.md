@@ -44,3 +44,35 @@ what carries over.
 - Dense retrieval here is in-memory cosine over MiniLM vectors, not the Chroma store the app uses.
 - Generation quality (answer correctness, citation accuracy) is not measured: that needs a served LLM
   and the app's own judge.
+
+## Abstention evaluation
+
+`run_abstention_eval.py` measures the pipeline's own confidence gate on a set that can test refusal:
+the same 45 answerable questions, plus 20 in `unanswerable.json` whose answers are not anywhere in the
+50-document corpus. The gate is the shipped code, `ConfidenceScorer._retrieval_confidence` against
+`LOW_CONFIDENCE_THRESHOLD = 0.30`.
+
+```
+python eval/run_abstention_eval.py       # writes eval/results/<date>-abstention.{json,md}
+```
+
+| scoring path | answerable answered | answerable refused | unanswerable refused | unanswerable answered |
+|---|---|---|---|---|
+| Hybrid RRF only (no reranker) | 45/45 | 0/45 | 0/20 | 20/20 |
+| Shipped default: RRF then rerank | 14/45 | 31/45 | 18/20 | 2/20 |
+
+The judge is `cross-encoder/ms-marco-MiniLM-L-6-v2`, with its relevance probability multiplied by 10
+to stand in for the llama3 judge's 0-10 integer, so the scorer's existing /10 normalisation sees the
+scale it expects. Nothing else in the gate is substituted.
+
+What the two rows mean:
+
+- On the reranked path the gate separates the two sets (AUC 0.80) but the 0.30 cut is too high for
+  this judge: it refuses 31 of the 45 questions the corpus can answer.
+- On the fusion path the gate never fires. Answerable and unanswerable questions both score 0.49 to
+  0.78, median 0.583, so the gate cannot tell them apart at all.
+
+Limits: only the pre-generation retrieval gate is measured. The composite gate that runs after
+generation needs a served LLM for citation support and completeness. The absolute numbers belong to
+the cross-encoder, not to llama3, so they show the gate's shape rather than its rate in the shipped
+app. The 20 unanswerable questions were written for this corpus, not sampled from real traffic.
