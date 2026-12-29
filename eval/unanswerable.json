@@ -1,0 +1,22 @@
+[
+ {"uid": "u01", "query": "How much does the Growth plan cost per seat each month?"},
+ {"uid": "u02", "query": "Does Kestrel support SCIM provisioning so new members are created automatically?"},
+ {"uid": "u03", "query": "Which security certifications does Kestrel hold, such as SOC 2 or ISO 27001?"},
+ {"uid": "u04", "query": "How many dashboards can a single workspace hold?"},
+ {"uid": "u05", "query": "Is there a GraphQL API for running queries against a dashboard?"},
+ {"uid": "u06", "query": "How do I connect a MySQL database as a data source?"},
+ {"uid": "u07", "query": "Which encryption algorithm protects connector credentials at rest?"},
+ {"uid": "u08", "query": "Can Kestrel send alerts to PagerDuty for on-call escalation?"},
+ {"uid": "u09", "query": "What is the maximum number of API keys a workspace can create?"},
+ {"uid": "u10", "query": "How do I transfer ownership of a dashboard to another member?"},
+ {"uid": "u11", "query": "Does Kestrel offer a free trial, and how long is it?"},
+ {"uid": "u12", "query": "What is the largest CSV file I can upload to build a chart?"},
+ {"uid": "u13", "query": "What programming language is the Kestrel backend written in?"},
+ {"uid": "u14", "query": "Can I white-label dashboards so the Kestrel logo and branding are removed?"},
+ {"uid": "u15", "query": "Which IP addresses does Kestrel call my webhook endpoint from?"},
+ {"uid": "u16", "query": "How do I migrate my dashboards from Tableau?"},
+ {"uid": "u17", "query": "Is there a sandbox workspace I can use to test alerts before going live?"},
+ {"uid": "u18", "query": "What is the maximum number of rows one chart can render?"},
+ {"uid": "u19", "query": "Can I export a scheduled report straight into a Google Drive folder?"},
+ {"uid": "u20", "query": "How long does it take to erase a member's personal data after they request deletion?"}
+]
