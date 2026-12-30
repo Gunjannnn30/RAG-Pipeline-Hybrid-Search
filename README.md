@@ -48,7 +48,7 @@ This platform was engineered on the **EnterpriseRAG-Bench** dataset (500K+ enter
 | :--- | :--- | :--- |
 | **Dense Vectors Only** | Misses exact keywords, function names, and error codes. | **Concurrent Hybrid Search**: Executes dense vector search and sparse BM25 search in parallel, fusing candidates via Reciprocal Rank Fusion (RRF). |
 | **Nearest-Neighbor Reliance** | Irrelevant or tangential passages dilute context. | **Parallel Cross-Encoder Reranker**: Multi-threaded LLM-as-judge scores top-20 candidates concurrently down to top-5 high-signal chunks. |
-| **Unverified Citation Tags** | The model outputs fake citations that fail to substantiate claims. | **Automated Citation Verifier**: Every sentence with `[n]` is cross-verified against source passages via concurrent Natural Language Inference (NLI). |
+| **Unverified Citation Tags** | The model outputs fake citations that fail to substantiate claims. | **Automated Citation Verifier**: Every sentence with `[n]` is cross-verified against its source passage by a separate judge call, run concurrently. |
 | **Forced Generation** | Confidently hallucinates answers when corpus information is missing. | **3D Confidence Scoring & Abstention**: A 0.30 confidence gate returns a refusal instead of an answer. Measured on 65 questions it refused 18 of the 20 the corpus could not answer, and 31 of the 45 it could, so the cut is strict for the judge used in that test ([Evaluation](#what-the-confidence-gate-actually-does)). |
 | **Cloud API Costs & Privacy Leakage** | Proprietary documents and internal code are sent to external third parties. | **100% Local & Offline**: Powered on-premise by Ollama (`nomic-embed-text` + `llama3.2:1b` / `llama3:8b`). Zero token bills. |
 
@@ -76,7 +76,7 @@ This platform was engineered on the **EnterpriseRAG-Bench** dataset (500K+ enter
 - **Sparse Keyword Search (BM25)**: Lexical search based on exact term frequencies and inverse document frequencies. Essential for pinpointing technical identifiers, error codes, and function names.
 - **Reciprocal Rank Fusion (RRF)**: A scale-invariant rank aggregation algorithm that merges ranked lists from dense and sparse retrieval channels without requiring arbitrary score normalization.
 - **Cross-Encoder Reranker**: A second-stage model that jointly evaluates the query and candidate passage through full transformer self-attention, assigning an exact relevance grade from 0 to 10.
-- **Citation Verification**: An automated auditing step that uses Natural Language Inference (NLI) to confirm whether a cited source passage factually entails the generated claim.
+- **Citation Verification**: An automated auditing step that asks a separate model call, per sentence, whether the cited passage actually supports the claim.
 - **Hallucination Prevention**: Algorithmic controls designed to prevent generative models from fabricating unsupported claims.
 - **Structured Abstention**: The mechanism by which the pipeline evaluates its own composite confidence score and explicitly declines to answer when grounding data is insufficient.
 
@@ -112,7 +112,7 @@ flowchart TD
 
     subgraph GenerationLayer ["Step 2: Generation and Fact Auditing"]
         Reranker -->|Top 5 Selected Chunks| Generator["Grounded Generator (Ollama Llama 3)"]:::process
-        Generator --> Verifier["Concurrent Citation Verifier (Multi-threaded NLI)"]:::process
+        Generator --> Verifier["Concurrent Citation Verifier (judge per sentence)"]:::process
         Verifier --> Scorer["3D Confidence Scorer (Retrieval + Citation + Completeness)"]:::process
     end
 
@@ -134,7 +134,7 @@ sequenceDiagram
     participant Sparse as Sparse Retriever (BM25)
     participant Rerank as Parallel Reranker (LLM)
     participant Gen as Grounded Generator
-    participant Verify as Citation Verifier (NLI)
+    participant Verify as Citation Verifier (LLM judge)
 
     User->>API: POST /v1/ask {"question": "..."}
     par Concurrent Retrieval
@@ -379,7 +379,7 @@ Large language models suffer from "citation hallucination": generating plausible
 
 Our verification pipeline conducts an automated post-generation audit:
 1. **Sentence & Citation Tokenization**: Regex splits the generated answer into discrete sentences and isolates attached reference numbers (`\[(\d+)\]`).
-2. **Concurrent Natural Language Inference (NLI)**: For every `(claim_sentence, source_chunk)` pair, a worker thread invokes an isolated LLM inference prompt at `temperature: 0.0`:
+2. **Concurrent judge call per sentence**: For every `(claim_sentence, source_chunk)` pair, a worker thread invokes an isolated LLM inference prompt at `temperature: 0.0`:
    ```text
    Source Context: [1] "All database backups are executed nightly at 02:00 UTC."
    Generated Claim: "Database backups run every morning at 2 AM UTC [1]."
